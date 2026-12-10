@@ -69,6 +69,8 @@ const (
 	// DefaultPutAwayAfterMinutes is how long a settled workspace stays quiet
 	// before its copy is put away (his call, 2026-11-26).
 	DefaultPutAwayAfterMinutes = 30
+	// MaxPutAwayAfterMinutes is a year; far more overflows time.Duration.
+	MaxPutAwayAfterMinutes = 365 * 24 * 60
 )
 
 // Policy is the policy as written: folders as the person wrote them, ~ and
@@ -108,7 +110,7 @@ type AgentAPI struct {
 // ([workspaces]). A pointer is a key left out; once read from a store each is
 // set.
 type Workspaces struct {
-	PutAwayAfterMinutes *int `toml:"put_away_after_minutes" json:"put_away_after_minutes,omitempty" doc:"Minutes a copy whose work is all applied or discarded stays quiet before AgentBus puts it away by itself, in Copy and Sandbox alike. A copy with work not applied is never touched; the next turn makes a fresh copy. 0 is off. Absent in a PUT: 30."`
+	PutAwayAfterMinutes *int `toml:"put_away_after_minutes" json:"put_away_after_minutes,omitempty" doc:"Minutes a copy whose work is all applied or discarded stays quiet before AgentBus puts it away by itself, in Copy and Sandbox alike. A copy with work not applied is never touched; the next turn makes a fresh copy. 0 is off; at most 525600 (a year). Absent in a PUT: 30."`
 }
 
 // HistoryBudget is the share of the model's window own replay keeps a turn's
@@ -187,8 +189,8 @@ func (p *Policy) Check() error {
 	if b := p.Context.HistoryBudget; b != nil && (*b != *b || *b <= 0 || *b > 1) {
 		return errors.New("[context] history_budget must be above 0 and at most 1 (a share of the window, such as 0.4)")
 	}
-	if v := p.Workspaces.PutAwayAfterMinutes; v != nil && *v < 0 {
-		return errors.New("[workspaces] put_away_after_minutes must be 0 (off) or more")
+	if v := p.Workspaces.PutAwayAfterMinutes; v != nil && (*v < 0 || *v > MaxPutAwayAfterMinutes) {
+		return errors.New("[workspaces] put_away_after_minutes must be 0 (off) or at most 525600 (a year)")
 	}
 	if c := p.Limits.MaxCostUSDPerTree; c != nil && (*c < 0 || *c != *c) {
 		return errors.New("[limits] max_cost_usd_per_tree must be 0 (off) or more")
